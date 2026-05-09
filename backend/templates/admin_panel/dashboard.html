@@ -1,0 +1,43 @@
+{% extends 'admin_panel/base_admin.html' %}
+{% block title %}后台管理 - 智能图书推荐系统{% endblock %}
+
+{% block admin_content %}
+<h4 class="mb-4" style="font-weight:800;letter-spacing:-0.03em;">
+    <i class="fas fa-tachometer-alt" style="background:var(--gradient-hero);-webkit-background-clip:text;-webkit-text-fill-color:transparent;"></i>
+    系统概览
+</h4>
+<div class="row mb-4">
+    <div class="col-md-3 mb-3">
+        <div class="stat-card bg-primary"><h2>{{ user_count }}</h2><p>注册用户</p></div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="stat-card bg-success"><h2>{{ book_count }}</h2><p>图书总数</p></div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="stat-card bg-warning"><h2>{{ rating_count }}</h2><p>评分记录</p></div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="stat-card bg-info"><h2>{{ category_count }}</h2><p>图书分类</p></div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">最近日志</div>
+    <div class="card-body p-0">
+        <table class="table table-sm mb-0">
+            <thead><tr><th>类型</th><th>内容</th><th>时间</th></tr></thead>
+            <tbody>
+            {% for log in recent_logs %}
+            <tr>
+                <td><span class="badge badge-{% if log.log_type == 'algorithm' %}info{% elif log.log_type == 'user_action' %}success{% else %}secondary{% endif %}">{{ log.get_log_type_display }}</span></td>
+                <td>{{ log.message|truncatechars:80 }}</td>
+                <td class="text-muted small">{{ log.created_at|date:"m-d H:i" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="3" class="text-center text-muted">暂无日志</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

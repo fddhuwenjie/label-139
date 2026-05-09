@@ -1,0 +1,130 @@
+{% extends 'base.html' %}
+{% block title %}算法对比 - 智能图书推荐系统{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 2rem;">
+    <h3 style="font-weight: 800; letter-spacing: -0.03em; margin-bottom: 0.5rem;">
+        <i class="fas fa-magic" style="background: var(--gradient-hero); -webkit-background-clip: text; -webkit-text-fill-color: transparent;"></i>
+        推荐算法对比
+    </h3>
+    <p style="color: var(--text-muted); font-size: 0.95rem;">同一用户在三种不同推荐算法下获得的推荐结果对比</p>
+</div>
+
+{% if overlap_stats %}
+<!-- 量化对比统计 -->
+<div class="card mb-4">
+    <div class="card-header"><i class="fas fa-chart-pie"></i> 推荐差异统计</div>
+    <div class="card-body">
+        <div class="row text-center">
+            <div class="col-md-4">
+                <h6>用户CF vs 物品CF</h6>
+                <div class="progress mb-1" style="height:24px;">
+                    <div class="progress-bar bg-success" style="width:{{ overlap_stats.ucf_icf_only1_pct }}%" title="仅用户CF">{{ overlap_stats.ucf_icf_only1 }}</div>
+                    <div class="progress-bar bg-info" style="width:{{ overlap_stats.ucf_icf_common_pct }}%" title="共同">{{ overlap_stats.ucf_icf_common }}</div>
+                    <div class="progress-bar bg-warning" style="width:{{ overlap_stats.ucf_icf_only2_pct }}%" title="仅物品CF">{{ overlap_stats.ucf_icf_only2 }}</div>
+                </div>
+                <small class="text-muted">
+                    <span class="text-success">■</span> 仅用户CF: {{ overlap_stats.ucf_icf_only1 }}
+                    <span class="text-info ml-2">■</span> 共同: {{ overlap_stats.ucf_icf_common }}
+                    <span class="text-warning ml-2">■</span> 仅物品CF: {{ overlap_stats.ucf_icf_only2 }}
+                </small>
+            </div>
+            <div class="col-md-4">
+                <h6>用户CF vs 内容推荐</h6>
+                <div class="progress mb-1" style="height:24px;">
+                    <div class="progress-bar bg-success" style="width:{{ overlap_stats.ucf_cb_only1_pct }}%">{{ overlap_stats.ucf_cb_only1 }}</div>
+                    <div class="progress-bar bg-info" style="width:{{ overlap_stats.ucf_cb_common_pct }}%">{{ overlap_stats.ucf_cb_common }}</div>
+                    <div class="progress-bar" style="width:{{ overlap_stats.ucf_cb_only2_pct }}%;background:#6f42c1;color:#fff">{{ overlap_stats.ucf_cb_only2 }}</div>
+                </div>
+                <small class="text-muted">
+                    <span class="text-success">■</span> 仅用户CF: {{ overlap_stats.ucf_cb_only1 }}
+                    <span class="text-info ml-2">■</span> 共同: {{ overlap_stats.ucf_cb_common }}
+                    <span style="color:#6f42c1" class="ml-2">■</span> 仅内容: {{ overlap_stats.ucf_cb_only2 }}
+                </small>
+            </div>
+            <div class="col-md-4">
+                <h6>物品CF vs 内容推荐</h6>
+                <div class="progress mb-1" style="height:24px;">
+                    <div class="progress-bar bg-warning" style="width:{{ overlap_stats.icf_cb_only1_pct }}%">{{ overlap_stats.icf_cb_only1 }}</div>
+                    <div class="progress-bar bg-info" style="width:{{ overlap_stats.icf_cb_common_pct }}%">{{ overlap_stats.icf_cb_common }}</div>
+                    <div class="progress-bar" style="width:{{ overlap_stats.icf_cb_only2_pct }}%;background:#6f42c1;color:#fff">{{ overlap_stats.icf_cb_only2 }}</div>
+                </div>
+                <small class="text-muted">
+                    <span class="text-warning">■</span> 仅物品CF: {{ overlap_stats.icf_cb_only1 }}
+                    <span class="text-info ml-2">■</span> 共同: {{ overlap_stats.icf_cb_common }}
+                    <span style="color:#6f42c1" class="ml-2">■</span> 仅内容: {{ overlap_stats.icf_cb_only2 }}
+                </small>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<div class="row">
+    <!-- 用户协同过滤 -->
+    <div class="col-md-4 compare-col">
+        <h5><span class="algo-badge user-cf">用户协同过滤</span></h5>
+        <p class="text-muted small text-center">找到与你兴趣相似的用户，推荐他们喜欢的书</p>
+        {% if user_cf_books %}
+            {% for book in user_cf_books %}
+            <div class="d-flex align-items-center mb-2 p-2 bg-light rounded">
+                <span class="badge badge-success mr-2">{{ forloop.counter }}</span>
+                <div>
+                    <a href="{% url 'books:detail' book.id %}" class="text-dark font-weight-bold small">{{ book.title }}</a>
+                    <br><small class="text-muted">{{ book.author }} | ★{{ book.avg_rating }}</small>
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="text-center text-muted py-4">
+                <i class="fas fa-info-circle fa-2x mb-2"></i>
+                <p>暂无推荐，请先评价一些图书</p>
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- 物品协同过滤 -->
+    <div class="col-md-4 compare-col">
+        <h5><span class="algo-badge item-cf">物品协同过滤</span></h5>
+        <p class="text-muted small text-center">根据你评价过的书，推荐相似的书</p>
+        {% if item_cf_books %}
+            {% for book in item_cf_books %}
+            <div class="d-flex align-items-center mb-2 p-2 bg-light rounded">
+                <span class="badge badge-warning mr-2">{{ forloop.counter }}</span>
+                <div>
+                    <a href="{% url 'books:detail' book.id %}" class="text-dark font-weight-bold small">{{ book.title }}</a>
+                    <br><small class="text-muted">{{ book.author }} | ★{{ book.avg_rating }}</small>
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="text-center text-muted py-4">
+                <i class="fas fa-info-circle fa-2x mb-2"></i>
+                <p>暂无推荐，请先评价一些图书</p>
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- 内容推荐 -->
+    <div class="col-md-4 compare-col">
+        <h5><span class="algo-badge content">内容推荐</span></h5>
+        <p class="text-muted small text-center">根据你喜欢的书的内容特征推荐</p>
+        {% if content_books %}
+            {% for book in content_books %}
+            <div class="d-flex align-items-center mb-2 p-2 bg-light rounded">
+                <span class="badge badge-purple mr-2" style="background:#6f42c1;color:#fff">{{ forloop.counter }}</span>
+                <div>
+                    <a href="{% url 'books:detail' book.id %}" class="text-dark font-weight-bold small">{{ book.title }}</a>
+                    <br><small class="text-muted">{{ book.author }} | ★{{ book.avg_rating }}</small>
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="text-center text-muted py-4">
+                <i class="fas fa-info-circle fa-2x mb-2"></i>
+                <p>暂无推荐，请先评价一些图书</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

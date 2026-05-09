@@ -1,0 +1,15 @@
+__pycache__
+*.pyc
+*.pyo
+.git
+.gitignore
+.DS_Store
+venv/
+env/
+*.log
+logs/
+staticfiles/
+media/
+db.sqlite3
+.idea/
+.vscode/

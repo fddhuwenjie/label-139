@@ -1,0 +1,32 @@
+{% extends 'admin_panel/base_admin.html' %}
+{% block title %}系统日志 - 后台管理{% endblock %}
+
+{% block admin_content %}
+<h4 class="mb-4"><i class="fas fa-file-alt"></i> 系统日志</h4>
+<div class="mb-3">
+    <div class="btn-group btn-group-sm">
+        <a href="{% url 'admin_panel:logs' %}" class="btn btn-{% if not current_type %}primary{% else %}outline-primary{% endif %}">全部</a>
+        <a href="{% url 'admin_panel:logs' %}?type=algorithm" class="btn btn-{% if current_type == 'algorithm' %}primary{% else %}outline-primary{% endif %}">算法运行</a>
+        <a href="{% url 'admin_panel:logs' %}?type=user_action" class="btn btn-{% if current_type == 'user_action' %}primary{% else %}outline-primary{% endif %}">用户操作</a>
+        <a href="{% url 'admin_panel:logs' %}?type=system" class="btn btn-{% if current_type == 'system' %}primary{% else %}outline-primary{% endif %}">系统事件</a>
+    </div>
+</div>
+<div class="card">
+    <div class="card-body p-0">
+        <table class="table table-sm mb-0">
+            <thead><tr><th>类型</th><th>内容</th><th>时间</th></tr></thead>
+            <tbody>
+            {% for log in logs %}
+            <tr>
+                <td><span class="badge badge-{% if log.log_type == 'algorithm' %}info{% elif log.log_type == 'user_action' %}success{% else %}secondary{% endif %}">{{ log.get_log_type_display }}</span></td>
+                <td>{{ log.message }}</td>
+                <td class="text-muted small">{{ log.created_at|date:"Y-m-d H:i:s" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="3" class="text-center text-muted">暂无日志</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

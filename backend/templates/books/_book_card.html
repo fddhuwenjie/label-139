@@ -1,0 +1,34 @@
+<!-- 图书卡片组件 -->
+<div class="book-card">
+    <a href="{% url 'books:detail' book.id %}" class="text-decoration-none">
+        <div class="cover-wrapper">
+            {% if book.cover_url %}
+            <div class="skeleton-cover"></div>
+            <img src="{{ book.cover_url }}" class="card-img-top lazy" alt="{{ book.title }}" onload="this.classList.add('loaded');var s=this.previousElementSibling;if(s)s.remove();">
+            {% else %}
+            <div class="book-cover-placeholder cover-bg-{{ book.id|divisibleby:6|add:1|default:1 }}">
+                <i class="fas fa-book"></i>
+            </div>
+            {% endif %}
+        </div>
+        <div class="card-body">
+            <h6 class="card-title text-dark" title="{{ book.title }}">{{ book.title }}</h6>
+            <p class="card-text mb-1">{{ book.author|truncatechars:15 }}</p>
+            <div class="d-flex justify-content-between align-items-center">
+                <span class="star-rating">
+                    {% for i in "12345" %}
+                        {% if forloop.counter <= book.avg_rating %}
+                        <i class="fas fa-star"></i>
+                        {% else %}
+                        <i class="fas fa-star empty"></i>
+                        {% endif %}
+                    {% endfor %}
+                </span>
+                <small class="text-muted">{{ book.avg_rating }}</small>
+            </div>
+            {% if book.category %}
+            <span class="badge badge-light mt-1">{{ book.category.name }}</span>
+            {% endif %}
+        </div>
+    </a>
+</div>

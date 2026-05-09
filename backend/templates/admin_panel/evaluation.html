@@ -1,0 +1,221 @@
+{% extends 'admin_panel/base_admin.html' %}
+{% block title %}离线评估 - 后台管理{% endblock %}
+
+{% block admin_content %}
+<h4 class="mb-4"><i class="fas fa-chart-line"></i> 推荐算法离线评估</h4>
+<p class="text-muted">基于留一法评估三种推荐算法的离线指标，包括准确率、召回率、覆盖率、多样性和NDCG。</p>
+
+<form method="post" class="mb-4">
+    {% csrf_token %}
+    <div class="form-inline">
+        <label class="mr-2">推荐列表长度 K =</label>
+        <select name="k" class="form-control form-control-sm mr-3">
+            <option value="5" {% if k == 5 %}selected{% endif %}>5</option>
+            <option value="10" {% if k == 10 %}selected{% endif %}>10</option>
+            <option value="15" {% if k == 15 %}selected{% endif %}>15</option>
+            <option value="20" {% if k == 20 %}selected{% endif %}>20</option>
+        </select>
+        <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-play"></i> 运行评估</button>
+    </div>
+</form>
+
+{% if results %}
+<!-- 指标汇总对比表 -->
+<div class="card mb-4">
+    <div class="card-header"><i class="fas fa-table"></i> 算法指标对比汇总 (K={{ k }})</div>
+    <div class="card-body p-0">
+        <table class="table table-bordered table-hover mb-0 text-center">
+            <thead class="thead-light">
+                <tr>
+                    <th>算法</th>
+                    <th>Precision@{{ k }}</th>
+                    <th>Recall@{{ k }}</th>
+                    <th>F1@{{ k }}</th>
+                    <th>NDCG@{{ k }}</th>
+                    <th>Coverage</th>
+                    <th>Diversity</th>
+                    <th>评估用户数</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for key, data in results.items %}
+            {% if key != 'overlap' %}
+            <tr>
+                <td><span class="algo-badge {% if key == 'user_cf' %}user-cf{% elif key == 'item_cf' %}item-cf{% else %}content{% endif %}">{{ data.name }}</span></td>
+                <td>{{ data.metrics.avg_precision }}</td>
+                <td>{{ data.metrics.avg_recall }}</td>
+                <td>{{ data.metrics.avg_f1 }}</td>
+                <td>{{ data.metrics.avg_ndcg }}</td>
+                <td>{{ data.metrics.coverage }}</td>
+                <td>{{ data.metrics.avg_diversity }}</td>
+                <td>{{ data.metrics.evaluated_users }}</td>
+            </tr>
+            {% endif %}
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- 可视化图表 -->
+<div class="row mb-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header"><i class="fas fa-chart-bar"></i> 指标柱状图对比</div>
+            <div class="card-body">
+                <canvas id="metricsBarChart" height="260"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header"><i class="fas fa-chart-radar"></i> 算法雷达图</div>
+            <div class="card-body">
+                <canvas id="metricsRadarChart" height="260"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 算法重叠度分析 -->
+{% if results.overlap %}
+<div class="card mb-4">
+    <div class="card-header"><i class="fas fa-exchange-alt"></i> 算法推荐结果重叠度分析</div>
+    <div class="card-body p-0">
+        <table class="table table-bordered mb-0 text-center">
+            <thead class="thead-light">
+                <tr>
+                    <th>算法对比</th>
+                    <th>共同推荐数</th>
+                    <th>Jaccard相似度</th>
+                    <th>仅第一个算法</th>
+                    <th>仅第二个算法</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for pair, stats in results.overlap.items %}
+            <tr>
+                <td>{{ pair }}</td>
+                <td>{{ stats.common_count }}</td>
+                <td>
+                    <div class="progress" style="height:20px;">
+                        <div class="progress-bar bg-info" style="width:{% widthratio stats.jaccard 1 100 %}%">{{ stats.jaccard }}</div>
+                    </div>
+                </td>
+                <td>{{ stats.only_first }}</td>
+                <td>{{ stats.only_second }}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<!-- 各用户详细评估 -->
+{% for key, data in results.items %}
+{% if key != 'overlap' %}
+<div class="card mb-3">
+    <div class="card-header" data-toggle="collapse" data-target="#detail-{{ key }}" style="cursor:pointer">
+        <i class="fas fa-chevron-down"></i> {{ data.name }} - 各用户详细指标
+        <span class="badge badge-secondary float-right">{{ data.metrics.evaluated_users }} 个用户</span>
+    </div>
+    <div id="detail-{{ key }}" class="collapse">
+        <div class="card-body p-0">
+            <table class="table table-sm table-hover mb-0">
+                <thead><tr><th>用户</th><th>Precision</th><th>Recall</th><th>F1</th><th>NDCG</th><th>Diversity</th><th>推荐数</th><th>相关数</th></tr></thead>
+                <tbody>
+                {% for username, udata in data.metrics.user_details.items %}
+                <tr>
+                    <td>{{ username }}</td>
+                    <td>{{ udata.precision }}</td>
+                    <td>{{ udata.recall }}</td>
+                    <td>{{ udata.f1 }}</td>
+                    <td>{{ udata.ndcg }}</td>
+                    <td>{{ udata.diversity }}</td>
+                    <td>{{ udata.rec_count }}</td>
+                    <td>{{ udata.relevant_count }}</td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endfor %}
+
+<!-- Chart.js 可视化 -->
+<script src="https://cdn.bootcdn.net/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+<script>
+(function() {
+    // 从模板提取数据
+    var algos = [];
+    var metrics = {};
+    {% for key, data in results.items %}
+    {% if key != 'overlap' %}
+    algos.push('{{ data.name }}');
+    metrics['{{ key }}'] = {
+        precision: {{ data.metrics.avg_precision }},
+        recall: {{ data.metrics.avg_recall }},
+        f1: {{ data.metrics.avg_f1 }},
+        ndcg: {{ data.metrics.avg_ndcg }},
+        coverage: {{ data.metrics.coverage }},
+        diversity: {{ data.metrics.avg_diversity }}
+    };
+    {% endif %}
+    {% endfor %}
+
+    var keys = Object.keys(metrics);
+    var colors = ['rgba(40,167,69,0.7)', 'rgba(253,126,20,0.7)', 'rgba(111,66,193,0.7)'];
+    var borderColors = ['#28a745', '#fd7e14', '#6f42c1'];
+
+    // 柱状图
+    var barCtx = document.getElementById('metricsBarChart').getContext('2d');
+    var metricLabels = ['Precision', 'Recall', 'F1', 'NDCG', 'Coverage', 'Diversity'];
+    var metricKeys = ['precision', 'recall', 'f1', 'ndcg', 'coverage', 'diversity'];
+    var datasets = keys.map(function(k, i) {
+        return {
+            label: algos[i],
+            data: metricKeys.map(function(mk) { return metrics[k][mk]; }),
+            backgroundColor: colors[i],
+            borderColor: borderColors[i],
+            borderWidth: 1
+        };
+    });
+    new Chart(barCtx, {
+        type: 'bar',
+        data: { labels: metricLabels, datasets: datasets },
+        options: {
+            responsive: true,
+            scales: { y: { beginAtZero: true, max: 1.0 } },
+            plugins: { legend: { position: 'top' } }
+        }
+    });
+
+    // 雷达图
+    var radarCtx = document.getElementById('metricsRadarChart').getContext('2d');
+    var radarDatasets = keys.map(function(k, i) {
+        return {
+            label: algos[i],
+            data: metricKeys.map(function(mk) { return metrics[k][mk]; }),
+            backgroundColor: colors[i].replace('0.7', '0.2'),
+            borderColor: borderColors[i],
+            borderWidth: 2,
+            pointRadius: 4
+        };
+    });
+    new Chart(radarCtx, {
+        type: 'radar',
+        data: { labels: metricLabels, datasets: radarDatasets },
+        options: {
+            responsive: true,
+            scales: { r: { beginAtZero: true, max: 1.0 } },
+            plugins: { legend: { position: 'top' } }
+        }
+    });
+})();
+</script>
+{% endif %}
+
+{% endblock %}

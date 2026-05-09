@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+{% block title %}图书馆 - 智能图书推荐系统{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- 侧边栏分类 -->
+    <div class="col-md-2">
+        <div class="card">
+            <div class="card-header"><i class="fas fa-list"></i> 图书分类</div>
+            <div class="list-group list-group-flush">
+                <a href="{% url 'books:list' %}" class="list-group-item list-group-item-action {% if not current_category %}active{% endif %}">
+                    全部
+                </a>
+                {% for cat in categories %}
+                <a href="{% url 'books:list' %}?category={{ cat.id }}"
+                   class="list-group-item list-group-item-action {% if current_category == cat.id|stringformat:'d' %}active{% endif %}">
+                    {{ cat.name }}
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- 图书列表 -->
+    <div class="col-md-10">
+        <!-- 排序 -->
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="mb-0" style="font-weight:700;letter-spacing:-0.02em;">
+                {% if search_q %}搜索"{{ search_q }}"的结果{% else %}全部图书{% endif %}
+            </h5>
+            <div class="btn-group btn-group-sm">
+                <a href="?sort=rating{% if current_category %}&category={{ current_category }}{% endif %}{% if search_q %}&q={{ search_q }}{% endif %}"
+                   class="btn btn-{% if sort == 'rating' %}primary{% else %}outline-primary{% endif %}">评分最高</a>
+                <a href="?sort=popular{% if current_category %}&category={{ current_category }}{% endif %}{% if search_q %}&q={{ search_q }}{% endif %}"
+                   class="btn btn-{% if sort == 'popular' %}primary{% else %}outline-primary{% endif %}">最多评价</a>
+                <a href="?sort=new{% if current_category %}&category={{ current_category }}{% endif %}{% if search_q %}&q={{ search_q }}{% endif %}"
+                   class="btn btn-{% if sort == 'new' %}primary{% else %}outline-primary{% endif %}">最新添加</a>
+            </div>
+        </div>
+
+        <div class="row">
+            {% for book in books %}
+            <div class="col-lg-3 col-md-4 col-sm-6 mb-4">
+                {% include 'books/_book_card.html' with book=book %}
+            </div>
+            {% empty %}
+            <div class="col-12 text-center py-5">
+                <i class="fas fa-search fa-3x text-muted mb-3"></i>
+                <p class="text-muted">没有找到相关图书</p>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- 分页 -->
+        {% if books.has_other_pages %}
+        <nav>
+            <ul class="pagination justify-content-center">
+                {% if books.has_previous %}
+                <li class="page-item"><a class="page-link" href="?page={{ books.previous_page_number }}{% if current_category %}&category={{ current_category }}{% endif %}{% if search_q %}&q={{ search_q }}{% endif %}&sort={{ sort }}">&laquo;</a></li>
+                {% endif %}
+                {% for num in books.paginator.page_range %}
+                <li class="page-item {% if books.number == num %}active{% endif %}">
+                    <a class="page-link" href="?page={{ num }}{% if current_category %}&category={{ current_category }}{% endif %}{% if search_q %}&q={{ search_q }}{% endif %}&sort={{ sort }}">{{ num }}</a>
+                </li>
+                {% endfor %}
+                {% if books.has_next %}
+                <li class="page-item"><a class="page-link" href="?page={{ books.next_page_number }}{% if current_category %}&category={{ current_category }}{% endif %}{% if search_q %}&q={{ search_q }}{% endif %}&sort={{ sort }}">&raquo;</a></li>
+                {% endif %}
+            </ul>
+        </nav>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

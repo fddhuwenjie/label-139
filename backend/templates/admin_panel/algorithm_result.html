@@ -1,0 +1,24 @@
+{% extends 'admin_panel/base_admin.html' %}
+{% block title %}算法运行结果 - 后台管理{% endblock %}
+
+{% block admin_content %}
+<h4 class="mb-4"><i class="fas fa-chart-bar"></i> 算法运行结果 - {{ algorithm }}</h4>
+<a href="{% url 'admin_panel:run_algorithm' %}" class="btn btn-secondary btn-sm mb-3">返回</a>
+
+{% for username, books in results.items %}
+<div class="card mb-3">
+    <div class="card-header">用户: {{ username }}</div>
+    <div class="card-body">
+        {% if books %}
+        <ol>
+            {% for title in books %}
+            <li>{{ title }}</li>
+            {% endfor %}
+        </ol>
+        {% else %}
+        <p class="text-muted">暂无推荐结果</p>
+        {% endif %}
+    </div>
+</div>
+{% endfor %}
+{% endblock %}

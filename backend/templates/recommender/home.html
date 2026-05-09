@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+{% block title %}首页 - 智能图书推荐系统{% endblock %}
+
+{% block content %}
+<!-- 欢迎横幅 -->
+<div class="jumbotron text-center">
+    <h2><i class="fas fa-book-reader"></i> 智能图书推荐系统</h2>
+    <p class="lead mb-0">基于多维度算法分析，为您精准发现下一本好书</p>
+</div>
+
+{% if user.is_authenticated and has_recommendations %}
+    <!-- 基于用户的协同过滤推荐 -->
+    {% if user_cf_books %}
+    <div class="recommend-section section-user-cf">
+        <h4><i class="fas fa-users"></i> 兴趣相似的人也在看 <span class="algo-badge user-cf">用户协同过滤</span></h4>
+        <p class="text-muted small">基于与您阅读偏好相似的用户推荐</p>
+        <div class="row">
+            {% for book in user_cf_books %}
+            <div class="col-lg-2 col-md-3 col-sm-4 col-6 mb-3">
+                {% include 'books/_book_card.html' with book=book %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- 基于物品的协同过滤推荐 -->
+    {% if item_cf_books %}
+    <div class="recommend-section section-item-cf">
+        <h4><i class="fas fa-book"></i> 猜你还想读 <span class="algo-badge item-cf">物品协同过滤</span></h4>
+        <p class="text-muted small">基于您评价过的图书的相似度推荐</p>
+        <div class="row">
+            {% for book in item_cf_books %}
+            <div class="col-lg-2 col-md-3 col-sm-4 col-6 mb-3">
+                {% include 'books/_book_card.html' with book=book %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- 基于内容的推荐 -->
+    {% if content_books %}
+    <div class="recommend-section section-content">
+        <h4><i class="fas fa-tags"></i> 内容偏好推荐 <span class="algo-badge content">内容推荐</span></h4>
+        <p class="text-muted small">基于您喜欢的图书类型、标签和作者推荐</p>
+        <div class="row">
+            {% for book in content_books %}
+            <div class="col-lg-2 col-md-3 col-sm-4 col-6 mb-3">
+                {% include 'books/_book_card.html' with book=book %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+{% endif %}
+
+<!-- 热门推荐 -->
+{% if hot_books %}
+<div class="recommend-section section-hot">
+    <h4><i class="fas fa-fire"></i> 热门图书 <span class="algo-badge hot">热门推荐</span></h4>
+    <p class="text-muted small">评分最高、最受欢迎的图书</p>
+    <div class="row">
+        {% for book in hot_books %}
+        <div class="col-lg-2 col-md-3 col-sm-4 col-6 mb-3">
+            {% include 'books/_book_card.html' with book=book %}
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+{% if not user.is_authenticated %}
+<div class="text-center mt-5 mb-3" style="animation: fadeInUp 0.6s ease-out 0.5s both;">
+    <p style="color: var(--text-muted); font-size: 1rem; margin-bottom: 1.5rem;">登录后即可获得个性化推荐体验</p>
+    <a href="{% url 'users:login' %}" class="btn btn-primary btn-lg mr-2"><i class="fas fa-sign-in-alt"></i> 立即登录</a>
+    <a href="{% url 'users:register' %}" class="btn btn-outline-primary btn-lg"><i class="fas fa-user-plus"></i> 注册账号</a>
+</div>
+{% endif %}
+{% endblock %}

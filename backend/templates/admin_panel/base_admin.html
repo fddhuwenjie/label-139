@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="row" style="margin: -1.5rem -15px 0;">
+    <!-- 侧边栏 -->
+    <div class="col-md-2 admin-sidebar">
+        <nav class="nav flex-column">
+            <a class="nav-link" href="{% url 'admin_panel:dashboard' %}"><i class="fas fa-tachometer-alt"></i> 仪表盘</a>
+            <a class="nav-link" href="{% url 'admin_panel:users' %}"><i class="fas fa-users"></i> 用户管理</a>
+            <a class="nav-link" href="{% url 'admin_panel:books' %}"><i class="fas fa-book"></i> 图书管理</a>
+            <a class="nav-link" href="{% url 'admin_panel:logs' %}"><i class="fas fa-file-alt"></i> 系统日志</a>
+            <a class="nav-link" href="{% url 'admin_panel:run_algorithm' %}"><i class="fas fa-cogs"></i> 算法管理</a>
+            <a class="nav-link" href="{% url 'admin_panel:evaluation' %}"><i class="fas fa-chart-line"></i> 离线评估</a>
+        </nav>
+    </div>
+    <!-- 主内容 -->
+    <div class="col-md-10 py-3">
+        {% block admin_content %}{% endblock %}
+    </div>
+</div>
+{% endblock %}

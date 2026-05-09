@@ -1,0 +1,44 @@
+{% extends 'admin_panel/base_admin.html' %}
+{% block title %}算法管理 - 后台管理{% endblock %}
+
+{% block admin_content %}
+<h4 class="mb-4"><i class="fas fa-cogs"></i> 算法管理</h4>
+<div class="row">
+    <div class="col-md-4">
+        <div class="card mb-3">
+            <div class="card-body text-center">
+                <h5 class="text-success">用户协同过滤</h5>
+                <p class="text-muted small">基于用户相似度的推荐算法</p>
+                <form method="post">{% csrf_token %}
+                    <input type="hidden" name="algorithm" value="user_cf">
+                    <button class="btn btn-success btn-sm">运行算法</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card mb-3">
+            <div class="card-body text-center">
+                <h5 class="text-warning">物品协同过滤</h5>
+                <p class="text-muted small">基于物品相似度的推荐算法</p>
+                <form method="post">{% csrf_token %}
+                    <input type="hidden" name="algorithm" value="item_cf">
+                    <button class="btn btn-warning btn-sm">运行算法</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card mb-3">
+            <div class="card-body text-center">
+                <h5 class="text-purple" style="color:#6f42c1">内容推荐</h5>
+                <p class="text-muted small">基于图书内容特征的推荐算法</p>
+                <form method="post">{% csrf_token %}
+                    <input type="hidden" name="algorithm" value="content">
+                    <button class="btn btn-sm" style="background:#6f42c1;color:#fff">运行算法</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

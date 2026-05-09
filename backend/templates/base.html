@@ -1,0 +1,175 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}智能图书推荐系统{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://cdn.bootcdn.net/ajax/libs/twitter-bootstrap/4.6.2/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.bootcdn.net/ajax/libs/font-awesome/5.15.4/css/all.min.css" rel="stylesheet">
+    <link href="{% static 'css/style.css' %}" rel="stylesheet">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <!-- 导航栏 -->
+    <nav class="navbar navbar-expand-lg navbar-dark sticky-top">
+        <div class="container">
+            <a class="navbar-brand" href="{% url 'home' %}">
+                <i class="fas fa-book-reader"></i> 智能图书推荐
+            </a>
+            <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav mr-auto">
+                    <li class="nav-item"><a class="nav-link" href="{% url 'home' %}"><i class="fas fa-home"></i> 首页</a></li>
+                    <li class="nav-item"><a class="nav-link" href="{% url 'books:list' %}"><i class="fas fa-book"></i> 图书馆</a></li>
+                    {% if user.is_authenticated %}
+                    <li class="nav-item"><a class="nav-link" href="{% url 'recommender:compare' %}"><i class="fas fa-magic"></i> 算法对比</a></li>
+                    {% endif %}
+                    {% if user.is_staff %}
+                    <li class="nav-item"><a class="nav-link" href="{% url 'admin_panel:dashboard' %}"><i class="fas fa-cog"></i> 后台管理</a></li>
+                    {% endif %}
+                </ul>
+                <!-- 搜索框 -->
+                <form class="navbar-search" action="{% url 'books:list' %}" method="get">
+                    <input type="text" name="q" placeholder="搜索图书..." value="{{ search_q|default:'' }}">
+                    <button type="submit"><i class="fas fa-search"></i></button>
+                </form>
+                <ul class="navbar-nav" style="flex-shrink:0;">
+                    {% if user.is_authenticated %}
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" data-toggle="dropdown">
+                            <i class="fas fa-user"></i> {{ user.username }}
+                        </a>
+                        <div class="dropdown-menu dropdown-menu-right">
+                            <a class="dropdown-item" href="{% url 'users:profile' %}"><i class="fas fa-id-card"></i> 个人中心</a>
+                            <div class="dropdown-divider"></div>
+                            <a class="dropdown-item" href="{% url 'users:logout' %}"><i class="fas fa-sign-out-alt"></i> 退出</a>
+                        </div>
+                    </li>
+                    {% else %}
+                    <li class="nav-item"><a class="nav-link" href="{% url 'users:login' %}"><i class="fas fa-sign-in-alt"></i> 登录</a></li>
+                    <li class="nav-item"><a class="nav-link" href="{% url 'users:register' %}"><i class="fas fa-user-plus"></i> 注册</a></li>
+                    {% endif %}
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Toast 消息容器 -->
+    <div id="toast-container" style="position:fixed;top:20px;right:20px;z-index:9999;display:flex;flex-direction:column;gap:10px;"></div>
+
+    <!-- 自定义确认弹窗 -->
+    <div id="confirm-modal-overlay" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.6);z-index:10000;backdrop-filter:blur(4px);align-items:center;justify-content:center;">
+        <div style="background:var(--bg-secondary);border:1px solid var(--border-subtle);border-radius:var(--radius-xl);padding:2rem;max-width:400px;width:90%;box-shadow:var(--shadow-lg);animation:fadeInUp 0.25s ease-out;">
+            <h5 id="confirm-modal-title" style="color:var(--text-primary);font-weight:700;margin-bottom:0.5rem;"><i class="fas fa-exclamation-triangle" style="color:var(--accent-red);"></i> 确认删除</h5>
+            <p id="confirm-modal-msg" style="color:var(--text-secondary);font-size:0.9rem;margin-bottom:1.5rem;"></p>
+            <div class="d-flex justify-content-end" style="gap:10px;">
+                <button id="confirm-modal-cancel" class="btn btn-secondary btn-sm">取消</button>
+                <button id="confirm-modal-ok" class="btn btn-danger btn-sm">确认删除</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 主内容 -->
+    <main class="container mt-4 mb-5">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- 页脚 -->
+    <footer class="py-4 mt-5">
+        <div class="container text-center">
+            <p class="mb-1" style="color: rgba(255,255,255,0.3); font-size: 0.85rem;">智能图书推荐系统 &copy; 2024</p>
+            <p class="mb-0 small" style="color: rgba(255,255,255,0.15); font-size: 0.75rem;">基于协同过滤与内容推荐的个性化图书推荐平台</p>
+        </div>
+    </footer>
+
+    <script src="https://cdn.bootcdn.net/ajax/libs/jquery/3.6.4/jquery.min.js"></script>
+    <script src="https://cdn.bootcdn.net/ajax/libs/twitter-bootstrap/4.6.2/js/bootstrap.bundle.min.js"></script>
+
+    <!-- 骨架屏：已缓存图片立即移除，无闪烁 -->
+    <script>
+    (function(){
+        // 页面加载后，检查所有已完成加载的图片，确保骨架屏被移除
+        function cleanup() {
+            document.querySelectorAll('.skeleton-cover').forEach(function(sk) {
+                var img = sk.nextElementSibling;
+                if (img && img.tagName === 'IMG' && img.complete && img.naturalWidth > 0) {
+                    img.classList.add('loaded');
+                    sk.remove();
+                }
+            });
+        }
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', cleanup);
+        } else {
+            cleanup();
+        }
+    })();
+    </script>
+
+    <!-- Toast + 确认弹窗脚本 -->
+    <script>
+    // Toast 函数
+    function showToast(message, type) {
+        var container = document.getElementById('toast-container');
+        var toast = document.createElement('div');
+        var icon = type === 'success' ? 'fa-check-circle' : type === 'error' ? 'fa-times-circle' : 'fa-info-circle';
+        var color = type === 'success' ? 'var(--accent-green)' : type === 'error' ? 'var(--accent-red)' : 'var(--accent-blue)';
+        toast.style.cssText = 'background:var(--bg-secondary);border:1px solid var(--border-subtle);border-left:3px solid ' + color + ';border-radius:var(--radius-md);padding:0.85rem 1.25rem;color:var(--text-primary);font-size:0.9rem;box-shadow:var(--shadow-lg);display:flex;align-items:center;gap:10px;min-width:250px;max-width:400px;animation:fadeInUp 0.3s ease-out;';
+        toast.innerHTML = '<i class="fas ' + icon + '" style="color:' + color + ';font-size:1.1rem;"></i><span style="flex:1;">' + message + '</span><span style="cursor:pointer;color:var(--text-muted);margin-left:8px;" onclick="this.parentElement.remove()">&times;</span>';
+        container.appendChild(toast);
+        setTimeout(function() {
+            toast.style.transition = 'opacity 0.3s, transform 0.3s';
+            toast.style.opacity = '0';
+            toast.style.transform = 'translateX(30px)';
+            setTimeout(function() { toast.remove(); }, 300);
+        }, 3000);
+    }
+
+    // 渲染 Django messages 为 Toast
+    {% if messages %}
+    {% for msg in messages %}
+    showToast('{{ msg.message|escapejs }}', '{% if "success" in msg.tags %}success{% elif "error" in msg.tags %}error{% else %}info{% endif %}');
+    {% endfor %}
+    {% endif %}
+
+    // 自定义确认弹窗
+    (function() {
+        var overlay = document.getElementById('confirm-modal-overlay');
+        var msgEl = document.getElementById('confirm-modal-msg');
+        var okBtn = document.getElementById('confirm-modal-ok');
+        var cancelBtn = document.getElementById('confirm-modal-cancel');
+        var pendingUrl = null;
+
+        window.confirmDelete = function(url, name) {
+            msgEl.textContent = '确定要删除「' + name + '」吗？此操作不可恢复。';
+            pendingUrl = url;
+            overlay.style.display = 'flex';
+        };
+
+        cancelBtn.addEventListener('click', function() {
+            overlay.style.display = 'none';
+            pendingUrl = null;
+        });
+
+        okBtn.addEventListener('click', function() {
+            if (pendingUrl) window.location.href = pendingUrl;
+        });
+
+        overlay.addEventListener('click', function(e) {
+            if (e.target === overlay) {
+                overlay.style.display = 'none';
+                pendingUrl = null;
+            }
+        });
+    })();
+    </script>
+
+    {% block extra_js %}{% endblock %}
+</body>
+</html>
