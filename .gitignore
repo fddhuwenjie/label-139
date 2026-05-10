@@ -19,6 +19,7 @@ db.sqlite3
 staticfiles/
 media/
 backend/logs/
+backend/.tfidf_cache/
 
 # IDE
 .idea/
