@@ -104,9 +104,13 @@ CACHES = {
     'default': {
         'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
         'LOCATION': 'book-recommend-cache',
-        'TIMEOUT': 3600,
+        'TIMEOUT': 1800,
     }
 }
+
+CACHE_TIMEOUT = 1800
+
+TFIDF_CACHE_DIR = os.path.join(BASE_DIR, '.tfidf_cache')
 
 # 日志配置
 LOGGING = {

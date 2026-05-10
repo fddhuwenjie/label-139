@@ -13,3 +13,4 @@ media/
 db.sqlite3
 .idea/
 .vscode/
+.tfidf_cache/
