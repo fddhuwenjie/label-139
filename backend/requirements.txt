@@ -5,3 +5,4 @@ numpy>=1.21
 scikit-learn>=1.0
 gunicorn>=20.1
 whitenoise>=6.0
+joblib>=1.1
