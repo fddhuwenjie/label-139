@@ -6,32 +6,126 @@
 3. 基于内容的推荐 (Content-Based)
 """
 import logging
+import os
+import hashlib
 import numpy as np
 import pandas as pd
 from collections import defaultdict
+from pathlib import Path
 from django.contrib.auth.models import User
 from django.core.cache import cache
+from django.conf import settings
 from sklearn.metrics.pairwise import cosine_similarity
 from sklearn.feature_extraction.text import TfidfVectorizer
+import joblib
 
 from books.models import Book, Rating, SystemLog
 
 logger = logging.getLogger('recommender')
 
+CACHE_TIMEOUT = 1800
+RATING_MATRIX_CACHE_KEY = 'rating_matrix_data'
+CONTENT_SIM_CACHE_KEY = 'content_similarity_index'
+
+CACHE_DIR = Path(settings.BASE_DIR) / 'cache' / 'recommender'
+CACHE_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def _get_cached_rating_matrix():
+    cached = cache.get(RATING_MATRIX_CACHE_KEY)
+    if cached is not None:
+        return cached['matrix'], cached['df'], cached['ratings']
+    return None, None, None
+
+
+def _set_cached_rating_matrix(matrix, df, ratings):
+    cache.set(RATING_MATRIX_CACHE_KEY, {
+        'matrix': matrix,
+        'df': df,
+        'ratings': list(ratings.values('user_id', 'book_id', 'score'))
+    }, CACHE_TIMEOUT)
+
 
 def _build_rating_matrix():
-    """构建用户-图书评分矩阵"""
-    ratings = Rating.objects.select_related('user', 'book').all()
-    if not ratings.exists():
+    """构建用户-图书评分矩阵（带缓存）"""
+    matrix, df, ratings = _get_cached_rating_matrix()
+    if matrix is not None:
+        return matrix, df, ratings
+
+    ratings_qs = Rating.objects.select_related('user', 'book').all()
+    if not ratings_qs.exists():
         return None, None, None
 
     data = []
-    for r in ratings:
+    for r in ratings_qs:
         data.append({'user_id': r.user_id, 'book_id': r.book_id, 'score': r.score})
 
     df = pd.DataFrame(data)
     matrix = df.pivot_table(index='user_id', columns='book_id', values='score', fill_value=0)
-    return matrix, df, ratings
+    
+    _set_cached_rating_matrix(matrix, df, ratings_qs)
+    return matrix, df, ratings_qs
+
+
+def _get_content_cache_path():
+    return CACHE_DIR / 'content_similarity.joblib'
+
+
+def _compute_content_hash():
+    books = Book.objects.all().order_by('id')
+    hash_input = '|'.join([f"{b.id}:{b.updated_at.timestamp() if b.updated_at else 0}" for b in books])
+    return hashlib.md5(hash_input.encode()).hexdigest()
+
+
+def _get_cached_content_similarity():
+    cache_index = cache.get(CONTENT_SIM_CACHE_KEY)
+    cache_path = _get_content_cache_path()
+    
+    if cache_index is not None and cache_path.exists():
+        try:
+            data = joblib.load(cache_path)
+            if data.get('content_hash') == cache_index.get('content_hash'):
+                return data['book_ids'], data['content_sim'], data['id_to_idx']
+        except Exception as e:
+            logger.warning(f"Failed to load cached content similarity: {e}")
+    return None, None, None
+
+
+def _set_cached_content_similarity(book_ids, content_sim, id_to_idx):
+    content_hash = _compute_content_hash()
+    cache_path = _get_content_cache_path()
+    
+    data = {
+        'book_ids': book_ids,
+        'content_sim': content_sim,
+        'id_to_idx': id_to_idx,
+        'content_hash': content_hash
+    }
+    
+    try:
+        joblib.dump(data, cache_path)
+        cache.set(CONTENT_SIM_CACHE_KEY, {'content_hash': content_hash}, CACHE_TIMEOUT)
+    except Exception as e:
+        logger.warning(f"Failed to cache content similarity: {e}")
+
+
+def invalidate_rating_cache():
+    cache.delete(RATING_MATRIX_CACHE_KEY)
+
+
+def invalidate_content_cache():
+    cache.delete(CONTENT_SIM_CACHE_KEY)
+    cache_path = _get_content_cache_path()
+    if cache_path.exists():
+        try:
+            cache_path.unlink()
+        except Exception as e:
+            logger.warning(f"Failed to delete content cache file: {e}")
+
+
+def invalidate_all_recommender_cache():
+    invalidate_rating_cache()
+    invalidate_content_cache()
 
 
 class UserBasedCF:
@@ -48,19 +142,15 @@ class UserBasedCF:
             if matrix is None or user_id not in matrix.index:
                 return []
 
-            # 计算用户间余弦相似度
             user_sim = cosine_similarity(matrix)
             user_sim_df = pd.DataFrame(user_sim, index=matrix.index, columns=matrix.index)
 
-            # 获取目标用户已评分的图书
             user_ratings = matrix.loc[user_id]
             rated_books = set(user_ratings[user_ratings > 0].index)
 
-            # 获取相似用户（排除自己）
             sim_scores = user_sim_df[user_id].drop(user_id).sort_values(ascending=False)
             top_similar_users = sim_scores.head(20)
 
-            # 加权预测评分
             book_scores = defaultdict(float)
             book_sim_sum = defaultdict(float)
 
@@ -73,7 +163,6 @@ class UserBasedCF:
                         book_scores[book_id] += sim_val * sim_user_ratings[book_id]
                         book_sim_sum[book_id] += sim_val
 
-            # 计算预测评分并排序
             predictions = {}
             for book_id in book_scores:
                 if book_sim_sum[book_id] > 0:
@@ -83,7 +172,6 @@ class UserBasedCF:
             book_ids = [b[0] for b in sorted_books]
 
             books = list(Book.objects.filter(id__in=book_ids))
-            # 保持推荐顺序
             book_map = {b.id: b for b in books}
             result = [book_map[bid] for bid in book_ids if bid in book_map]
 
@@ -112,18 +200,15 @@ class ItemBasedCF:
             if matrix is None or user_id not in matrix.index:
                 return []
 
-            # 计算物品间余弦相似度（转置矩阵）
             item_sim = cosine_similarity(matrix.T)
             item_sim_df = pd.DataFrame(item_sim, index=matrix.columns, columns=matrix.columns)
 
-            # 获取用户已评分的图书及评分
             user_ratings = matrix.loc[user_id]
             rated_books = user_ratings[user_ratings > 0]
 
             if rated_books.empty:
                 return []
 
-            # 对每本未评分图书，基于已评分图书的相似度加权预测
             book_scores = defaultdict(float)
             book_sim_sum = defaultdict(float)
 
@@ -165,13 +250,48 @@ class ContentBasedRecommender:
     """基于内容的推荐"""
 
     @staticmethod
+    def _build_content_features(all_books):
+        book_features = {}
+        for book in all_books:
+            features = []
+            if book.tags:
+                features.append(book.tags.replace(',', ' '))
+            if book.category:
+                features.append(book.category.name)
+            if book.author:
+                features.append(book.author)
+            if book.description:
+                features.append(book.description[:200])
+            book_features[book.id] = ' '.join(features) if features else '未知'
+        return book_features
+
+    @staticmethod
+    def _compute_content_similarity(all_books):
+        book_ids, content_sim, id_to_idx = _get_cached_content_similarity()
+        if book_ids is not None:
+            return book_ids, content_sim, id_to_idx
+
+        book_features = ContentBasedRecommender._build_content_features(all_books)
+        book_ids = list(book_features.keys())
+        feature_texts = [book_features[bid] for bid in book_ids]
+
+        tfidf = TfidfVectorizer(max_features=500, token_pattern=r'(?u)\b\w+\b')
+        tfidf_matrix = tfidf.fit_transform(feature_texts)
+
+        content_sim = cosine_similarity(tfidf_matrix)
+
+        id_to_idx = {bid: idx for idx, bid in enumerate(book_ids)}
+
+        _set_cached_content_similarity(book_ids, content_sim, id_to_idx)
+        return book_ids, content_sim, id_to_idx
+
+    @staticmethod
     def recommend(user_id, top_n=10):
         """
         基于内容的推荐：分析图书的标签、分类、简介等特征，
         找到与用户历史偏好内容相似的图书进行推荐。
         """
         try:
-            # 获取用户高评分图书（>=3.5分）
             user_ratings = Rating.objects.filter(
                 user_id=user_id, score__gte=3.5
             ).select_related('book')
@@ -184,39 +304,12 @@ class ContentBasedRecommender:
                 Rating.objects.filter(user_id=user_id).values_list('book_id', flat=True)
             )
 
-            # 获取所有图书
             all_books = list(Book.objects.all())
             if len(all_books) < 2:
                 return []
 
-            # 构建内容特征：标签 + 分类 + 作者 + 简介关键词
-            book_features = {}
-            for book in all_books:
-                features = []
-                if book.tags:
-                    features.append(book.tags.replace(',', ' '))
-                if book.category:
-                    features.append(book.category.name)
-                if book.author:
-                    features.append(book.author)
-                if book.description:
-                    features.append(book.description[:200])
-                book_features[book.id] = ' '.join(features) if features else '未知'
+            book_ids, content_sim, id_to_idx = ContentBasedRecommender._compute_content_similarity(all_books)
 
-            book_ids = list(book_features.keys())
-            feature_texts = [book_features[bid] for bid in book_ids]
-
-            # TF-IDF向量化
-            tfidf = TfidfVectorizer(max_features=500, token_pattern=r'(?u)\b\w+\b')
-            tfidf_matrix = tfidf.fit_transform(feature_texts)
-
-            # 计算内容相似度
-            content_sim = cosine_similarity(tfidf_matrix)
-
-            # 构建ID到索引的映射
-            id_to_idx = {bid: idx for idx, bid in enumerate(book_ids)}
-
-            # 对用户喜欢的每本书，找到内容相似的书
             candidate_scores = defaultdict(float)
             for liked_id in liked_book_ids:
                 if liked_id not in id_to_idx:
@@ -275,7 +368,6 @@ def get_similar_books(book_id, top_n=6):
         if same_category.count() >= top_n:
             return list(same_category)
 
-        # 补充同作者的书
         same_author = Book.objects.filter(
             author=target_book.author
         ).exclude(id=book_id).order_by('-avg_rating')[:top_n]
